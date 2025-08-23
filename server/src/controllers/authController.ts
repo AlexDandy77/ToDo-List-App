@@ -27,6 +27,17 @@ function setRefreshCookie(res: Response, token: string) {
   });
 }
 
+function setSessionPresenceCookie(res: Response, present: boolean) {
+  res.cookie('hasRefresh', present ? '1' : '', {
+    httpOnly: false,                                // <-- readable by JS
+    secure: config.cookie.secure,
+    sameSite: config.cookie.secure ? 'none' : 'lax',
+    path: '/',
+    domain: config.cookie.domain,
+    maxAge: present ? 1000 * 60 * 60 * 24 * 30 : 0, // 30d or delete
+  });
+}
+
 async function generateAndStoreTokens(userId: string) {
   const jti = generateId();
   const refreshToken = signRefreshToken(userId, jti);
@@ -61,6 +72,7 @@ export async function register(req: Request, res: Response) {
 
   const { accessToken, refreshToken } = await generateAndStoreTokens(user.id);
   setRefreshCookie(res, refreshToken);
+  setSessionPresenceCookie(res, true);
 
   res.status(201).json({ user, tokens: { accessToken } });
 }
@@ -69,13 +81,14 @@ export async function login(req: Request, res: Response) {
   const { email, password } = LoginSchema.parse(req.body);
 
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+  if (!user) return res.status(404).json({ error: 'Invalid credentials' });
 
   const ok = await comparePassword(password, user.passwordHash);
-  if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
+  if (!ok) return res.status(404).json({ error: 'Invalid credentials' });
 
   const { accessToken, refreshToken } = await generateAndStoreTokens(user.id);
   setRefreshCookie(res, refreshToken);
+  setSessionPresenceCookie(res, true);
 
   res.json({ user: { id: user.id, email: user.email }, tokens: { accessToken } });
 }
@@ -121,6 +134,7 @@ export async function refresh(req: Request, res: Response) {
   await prisma.refreshToken.update({ where: { id: jti }, data: { replacedByToken: newJti } });
 
   setRefreshCookie(res, newRefresh);
+  setSessionPresenceCookie(res, true);
   res.json({ tokens: { accessToken } });
 }
 
@@ -135,5 +149,6 @@ export async function logout(req: Request, res: Response) {
     }
   }
   res.clearCookie('refreshToken', { path: '/auth/refresh' });
+  setSessionPresenceCookie(res, false);
   res.status(204).send();
 }
