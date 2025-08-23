@@ -7,8 +7,34 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id             String         @id @default(uuid())
+  email          String         @unique
+  passwordHash   String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  todos          Todo[]
+  refreshTokens  RefreshToken[]
+}
+
+model RefreshToken {
+  id              String   @id            // store JWT jti here
+  userId          String
+  hashedToken     String
+  revoked         Boolean  @default(false)
+  replacedByToken String?
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 model Todo {
   id          String   @id @default(uuid())
+  userId      String
   title       String
   description String?
   isCompleted Boolean  @default(false)
@@ -17,6 +43,9 @@ model Todo {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
   @@index([isCompleted])
   @@index([dueAt])
 }

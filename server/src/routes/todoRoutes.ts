@@ -1,13 +1,16 @@
 import { Router } from 'express';
 import { listTodos, getTodo, createTodo, updateTodo, deleteTodo, toggleTodo } from '../controllers/todoController';
+import { requireAuth } from '../middlewares/authMiddleware';
 
-const todoRoutes = Router();
+const router = Router();
 
-todoRoutes.get('/', listTodos);
-todoRoutes.get('/:id', getTodo);
-todoRoutes.post('/', createTodo);
-todoRoutes.patch('/:id', updateTodo);
-todoRoutes.delete('/:id', deleteTodo);
-todoRoutes.patch('/:id/toggle', toggleTodo);
+router.use(requireAuth);
 
-export default todoRoutes;
+router.get('/', listTodos);
+router.get('/:id', getTodo);
+router.post('/', createTodo);
+router.patch('/:id', updateTodo);
+router.delete('/:id', deleteTodo);
+router.patch('/:id/toggle', toggleTodo);
+
+export default router;
